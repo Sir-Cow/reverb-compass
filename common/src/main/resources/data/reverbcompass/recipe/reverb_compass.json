@@ -1,4 +1,8 @@
 {
   "type": "reverbcompass:reverb_compass",
-  "category": "misc"
+  "category": "misc",
+  "ingredients": [
+    "minecraft:compass",
+    "minecraft:echo_shard"
+  ]
 }

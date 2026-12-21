@@ -6,7 +6,7 @@ import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,43 +30,45 @@ public abstract class ServerPlaceRecipeMixin {
 
     @Inject(method = "tryPlaceRecipe", at = @At("HEAD"), cancellable = true)
     private void reverbCompass$placeLodestoneCompassOnly(RecipeHolder<?> recipe, StackedItemContents availableItems, CallbackInfoReturnable<RecipeBookMenu.PostPlaceAction> cir) {
-        if (!(recipe.value() instanceof ReverbCompassRecipe)) return;
+        if (!(recipe.value() instanceof ReverbCompassRecipe reverbRecipe)) return;
 
-        if (this.inputGridSlots.size() < 2) {
+        List<Ingredient> ingredients = reverbRecipe.placementInfo().ingredients();
+
+        if (this.inputGridSlots.size() < ingredients.size()) {
             cir.setReturnValue(RecipeBookMenu.PostPlaceAction.NOTHING);
             return;
         }
 
         this.clearGrid();
 
-        int compassCount = 0;
-        int shardCount = 0;
-        ItemStack compass = ItemStack.EMPTY;
-        ItemStack shard = ItemStack.EMPTY;
+        int amount = this.useMaxItems ? Integer.MAX_VALUE : 1;
 
-        for (ItemStack stack : this.inventory.getNonEquipmentItems()) {
-            if (stack.isEmpty() || !Inventory.isUsableForCrafting(stack)) continue;
+        for (Ingredient ingredient : ingredients) {
+            int count = 0;
+            ItemStack representative = ItemStack.EMPTY;
 
-            if (ReverbCompassRecipe.isLodestoneCompassInput(stack)) {
-                compassCount += stack.getCount();
-                if (compass.isEmpty()) compass = stack;
+            for (ItemStack stack : this.inventory.getNonEquipmentItems()) {
+                if (stack.isEmpty() || !Inventory.isUsableForCrafting(stack)) continue;
+                if (!ReverbCompassRecipe.acceptsInput(ingredient, stack)) continue;
+
+                count += stack.getCount();
+                if (representative.isEmpty()) representative = stack;
             }
-            else if (stack.is(Items.ECHO_SHARD)) {
-                shardCount += stack.getCount();
-                if (shard.isEmpty()) shard = stack;
+
+            if (count <= 0) {
+                this.inventory.setChanged();
+                cir.setReturnValue(RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE);
+                return;
             }
+
+            if (this.useMaxItems) amount = Math.min(amount, Math.min(count, representative.getMaxStackSize()));
         }
 
-        if (compassCount <= 0 || shardCount <= 0) {
-            this.inventory.setChanged();
-            cir.setReturnValue(RecipeBookMenu.PostPlaceAction.PLACE_GHOST_RECIPE);
-            return;
+        for (int i = 0; i < ingredients.size(); i++) {
+            Ingredient ingredient = ingredients.get(i);
+            this.reverbCompass$moveItems(this.inputGridSlots.get(i), amount, stack -> ReverbCompassRecipe.acceptsInput(ingredient, stack));
         }
 
-        int amount = this.useMaxItems ? Math.min(Math.min(compassCount, shardCount), Math.min(compass.getMaxStackSize(), shard.getMaxStackSize())) : 1;
-
-        this.reverbCompass$moveItems(this.inputGridSlots.get(0), amount, ReverbCompassRecipe::isLodestoneCompassInput);
-        this.reverbCompass$moveItems(this.inputGridSlots.get(1), amount, stack -> stack.is(Items.ECHO_SHARD));
         this.inventory.setChanged();
         cir.setReturnValue(RecipeBookMenu.PostPlaceAction.NOTHING);
     }

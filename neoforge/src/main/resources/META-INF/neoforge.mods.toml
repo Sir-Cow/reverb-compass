@@ -22,7 +22,7 @@ config = "${mod_id}.jei.mixins.json"
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type="required"
-versionRange = "[${neoforge_version},)"
+versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 [[dependencies.${mod_id}]]
